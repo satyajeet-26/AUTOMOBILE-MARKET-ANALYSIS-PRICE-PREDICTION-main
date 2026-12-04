@@ -1,0 +1,22 @@
+{
+  "model_name": "multiple_regression",
+  "model_version": "local",
+  "features": [
+    "Horsepower",
+    "EngineSize",
+    "Cylinders",
+    "Weight",
+    "MPG_City",
+    "Wheelbase"
+  ],
+  "target": "MSRP",
+  "seed": 12345,
+  "test_size": 0.2,
+  "metrics": {
+    "MAE": 7462.132913305774,
+    "MSE": 99020384.9466565,
+    "RMSE": 9950.898700451959,
+    "MAPE_pct": 19.952335259330997,
+    "R2": 0.8168107452058581
+  }
+}

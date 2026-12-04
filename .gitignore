@@ -1,0 +1,11 @@
+.DS_Store
+dist/
+.venv/
+mlflow_project/mlflow.db
+mlflow_project/mlflow.db-*
+mlflow_project/mlartifacts/
+mlflow_project/mlruns/
+mlruns/
+__pycache__/
+*.py[cod]
+.pytest_cache/

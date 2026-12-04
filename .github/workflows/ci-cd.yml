@@ -1,0 +1,144 @@
+name: MarketIQ CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, development]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    name: Validate and package SAS project
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r mlflow_project/requirements.txt
+
+      - name: Validate project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sas_files=( *.sas )
+          if (( ${#sas_files[@]} == 0 )); then
+            echo 'ERROR: No SAS programs found at the project root.' >&2
+            exit 1
+          fi
+          for file in "${sas_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "ERROR: $file is empty." >&2
+              exit 1
+            fi
+            if ! iconv -f UTF-8 -t UTF-8 "$file" >/dev/null 2>&1; then
+              echo "ERROR: $file is not valid UTF-8." >&2
+              exit 1
+            fi
+          done
+          echo "Validated ${#sas_files[@]} SAS programs."
+
+          if [[ ! -s README.md ]]; then
+            echo 'ERROR: README.md is missing or empty.' >&2
+            exit 1
+          fi
+          if [[ ! -s docs/index.html ]]; then
+            echo 'ERROR: docs/index.html dashboard is missing or empty.' >&2
+            exit 1
+          fi
+          if [[ ! -s docs/data/cars.csv || ! -s docs/data/README.md ]]; then
+            echo 'ERROR: Dashboard data or its attribution is missing.' >&2
+            exit 1
+          fi
+          if [[ ! -s mlflow_project/train.py || ! -s mlflow_project/requirements.txt ]]; then
+            echo 'ERROR: MLflow training code or requirements are missing.' >&2
+            exit 1
+          fi
+
+      - name: Run unit and artifact tests
+        run: python -m pytest -q
+
+      - name: Train reproducible candidate artifacts
+        run: |
+          python mlflow_project/train.py \
+            --tracking-uri sqlite:///mlflow_project/mlflow.db \
+            --no-register \
+            --artifact-dir models
+
+      - name: Validate application build
+        run: |
+          python -m compileall -q app.py mlflow_project tests
+          timeout 30s streamlit run app.py --server.headless=true --server.port=8501 &
+          app_pid=$!
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --fail --silent http://127.0.0.1:8501/_stcore/health >/dev/null; then
+              echo "Streamlit health check passed."
+              kill "$app_pid"
+              wait "$app_pid" 2>/dev/null || true
+              exit 0
+            fi
+            sleep 3
+          done
+          kill "$app_pid" 2>/dev/null || true
+          echo "Streamlit health check failed." >&2
+          exit 1
+
+      - name: Package project
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=( *.sas README.md app.py requirements.txt Dockerfile Procfile docs/index.html docs/data/cars.csv docs/data/README.md mlflow_project/train.py mlflow_project/requirements.txt mlflow_project/start_server.sh mlflow_project/README.md models/champion.joblib models/champion_metadata.json )
+          if [[ -f MarketIQ_ss.pdf ]]; then
+            files+=( MarketIQ_ss.pdf )
+          fi
+          mkdir -p dist
+          package="MarketIQ-SAS-Project-${GITHUB_REF_NAME}.zip"
+          zip -r "dist/$package" "${files[@]}"
+          echo "PACKAGE_NAME=$package" >> "$GITHUB_ENV"
+
+      - name: Upload project package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarketIQ-SAS-Project-${{ github.ref_name }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish versioned release
+    needs: validate-and-package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download project package
+        uses: actions/download-artifact@v4
+        with:
+          name: MarketIQ-SAS-Project-${{ github.ref_name }}
+          path: dist
+
+      - name: Publish GitHub Release
+        id: publish-release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+
