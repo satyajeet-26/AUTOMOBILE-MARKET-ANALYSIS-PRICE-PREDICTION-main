@@ -152,7 +152,7 @@ def main() -> None:
             f"champion={item['champion']:.4f}, preferred-direction improvement="
             f"{item['improvement_pct']:.2f}%"
         )
-    print("Open Models for versions/aliases, or Experiments → registered_model_comparison for the report.")
+    print("Open Models for versions/aliases, or Experiments -> registered_model_comparison for the report.")
 
 
 if __name__ == "__main__":

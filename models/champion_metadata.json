@@ -1,6 +1,6 @@
 {
   "model_name": "multiple_regression",
-  "model_version": "local",
+  "model_version": "2",
   "features": [
     "Horsepower",
     "EngineSize",

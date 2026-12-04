@@ -1,0 +1,43 @@
+name: MarketIQ Deployment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Render
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not configured." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Verify public application
+        env:
+          MARKETIQ_PUBLIC_URL: ${{ secrets.MARKETIQ_PUBLIC_URL }}
+        run: |
+          if [ -z "$MARKETIQ_PUBLIC_URL" ]; then
+            echo "MARKETIQ_PUBLIC_URL is not configured." >&2
+            exit 1
+          fi
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if curl --fail --silent --show-error "${MARKETIQ_PUBLIC_URL%/}/_stcore/health"; then
+              echo "Public health check passed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Public health check timed out." >&2
+          exit 1
