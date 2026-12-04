@@ -6,6 +6,7 @@ mlflow_project/mlflow.db-*
 mlflow_project/mlartifacts/
 mlflow_project/mlruns/
 mlruns/
+models/
 __pycache__/
 *.py[cod]
 .pytest_cache/

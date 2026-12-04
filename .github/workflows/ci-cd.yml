@@ -70,15 +70,15 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit and artifact tests
-        run: python -m pytest -q
-
       - name: Train reproducible candidate artifacts
         run: |
           python mlflow_project/train.py \
             --tracking-uri sqlite:///mlflow_project/mlflow.db \
             --no-register \
             --artifact-dir models
+
+      - name: Run unit and artifact tests
+        run: python -m pytest -q
 
       - name: Validate application build
         run: |
